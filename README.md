@@ -52,7 +52,7 @@ A web-based network traffic analysis tool built with **Flask** and **Scapy**. Up
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/YOUR_USERNAME/network-traffic-analyzer.git
+   git clone https://github.com/Manojkondalwade/network-traffic-analyzer.git
    cd network-traffic-analyzer
    ```
 
