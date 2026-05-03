@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Network Analyzer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: #f8f8f6;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+  .card {
+    background: #fff;
+    border: 0.5px solid #e5e5e3;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 460px;
+    padding: 2rem;
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2rem;
+  }
+  .nav-dot { width: 8px; height: 8px; border-radius: 50%; background: #1a1a1a; }
+  .nav h1 { font-size: 15px; font-weight: 500; color: #1a1a1a; }
+  .nav span { font-size: 12px; color: #999; margin-left: auto; }
+
+  .drop-zone {
+    border: 1.5px dashed #ddd;
+    border-radius: 10px;
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+    background: #fafafa;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .drop-zone:hover { border-color: #378ADD; background: #f0f7ff; }
+  .drop-zone input[type="file"] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer;
+    width: 100%; height: 100%;
+  }
+  .upload-icon {
+    width: 40px; height: 40px;
+    background: #f0f0ee;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 12px;
+    font-size: 18px;
+  }
+  .drop-zone h2 { font-size: 14px; font-weight: 500; color: #1a1a1a; margin-bottom: 4px; }
+  .drop-zone p { font-size: 12px; color: #999; }
+  .ext-badge {
+    display: inline-block; margin-top: 12px;
+    padding: 3px 10px;
+    background: #f0f7ff; border: 0.5px solid #b5d4f4;
+    border-radius: 99px; font-size: 11px; color: #185FA5;
+  }
+
+  .file-preview {
+    background: #fff; border: 0.5px solid #e5e5e3;
+    border-radius: 8px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 12px; display: none;
+  }
+  .file-icon-box {
+    width: 32px; height: 32px; background: #f0f7ff;
+    border-radius: 6px; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 500; color: #185FA5; flex-shrink: 0;
+  }
+  .file-details { flex: 1; overflow: hidden; }
+  .fname { font-size: 13px; font-weight: 500; color: #1a1a1a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fmeta { font-size: 11px; color: #999; margin-top: 2px; }
+  .ready-pill {
+    font-size: 11px; padding: 2px 8px;
+    border-radius: 4px; background: #eaf3de; color: #3B6D11;
+  }
+
+  .btn-row { display: flex; gap: 8px; margin-top: 16px; display: none; }
+  .btn-clear {
+    flex: 1; padding: 9px;
+    border: 0.5px solid #e5e5e3; border-radius: 8px;
+    background: #fff; font-size: 12px; color: #888; cursor: pointer;
+  }
+  .btn-clear:hover { background: #f8f8f6; }
+  .btn-analyze {
+    flex: 2; padding: 9px; border: none;
+    border-radius: 8px; background: #1a1a1a;
+    font-size: 12px; font-weight: 500; color: #fff; cursor: pointer;
+  }
+  .btn-analyze:hover { background: #333; }
+  .toast {
+    margin-top: 10px; padding: 8px 12px;
+    border-radius: 8px; font-size: 12px; display: none;
+    background: #fcebeb; border: 0.5px solid #f09595; color: #A32D2D;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="nav">
+    <div class="nav-dot"></div>
+    <h1>Network Analyzer</h1>
+    <span>pcap upload</span>
+  </div>
+
+  <form id="uploadForm" action="/upload" method="POST" enctype="multipart/form-data">
+    <div class="drop-zone" id="dropZone">
+      <input type="file" name="pcap_file" id="fileInput" accept=".pcap,.pcapng,.cap">
+      <div class="upload-icon">↑</div>
+      <h2>Drop your PCAP file here</h2>
+      <p>or click to browse</p>
+      <span class="ext-badge">.pcap · .pcapng · .cap</span>
+    </div>
+
+    <div class="file-preview" id="filePreview">
+      <div class="file-icon-box">pcap</div>
+      <div class="file-details">
+        <div class="fname" id="fileName"></div>
+        <div class="fmeta" id="fileMeta"></div>
+      </div>
+      <span class="ready-pill">ready</span>
+    </div>
+
+    <div class="btn-row" id="btnRow">
+      <button type="button" class="btn-clear" onclick="clearFile()">Clear</button>
+      <button type="submit" class="btn-analyze">Analyze →</button>
+    </div>
+  </form>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+  const fileInput = document.getElementById('fileInput');
+  const filePreview = document.getElementById('filePreview');
+  const btnRow = document.getElementById('btnRow');
+  const toast = document.getElementById('toast');
+  const validExts = ['.pcap', '.pcapng', '.cap'];
+
+  function isValid(name) {
+    return validExts.some(e => name.toLowerCase().endsWith(e));
+  }
+  function formatSize(bytes) {
+    if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+    return (bytes/1048576).toFixed(2) + ' MB';
+  }
+  function showFile(file) {
+    document.getElementById('fileName').textContent = file.name;
+    document.getElementById('fileMeta').textContent = formatSize(file.size) + ' · ' + file.name.split('.').pop().toUpperCase();
+    filePreview.style.display = 'flex';
+    btnRow.style.display = 'flex';
+    toast.style.display = 'none';
+  }
+  function clearFile() {
+    fileInput.value = '';
+    filePreview.style.display = 'none';
+    btnRow.style.display = 'none';
+  }
+  fileInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!isValid(file.name)) {
+      toast.textContent = 'Only .pcap / .pcapng / .cap files allowed';
+      toast.style.display = 'block';
+      fileInput.value = '';
+      return;
+    }
+    showFile(file);
+  });
+  const dropZone = document.getElementById('dropZone');
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.style.borderColor = '#378ADD'; });
+  dropZone.addEventListener('dragleave', () => { dropZone.style.borderColor = ''; });
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.style.borderColor = '';
+    const file = e.dataTransfer.files[0];
+    if (!file || !isValid(file.name)) {
+      toast.textContent = 'Only .pcap / .pcapng / .cap files allowed';
+      toast.style.display = 'block';
+      return;
+    }
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    fileInput.files = dt.files;
+    showFile(file);
+  });
+</script>
+</body>
+</html>
